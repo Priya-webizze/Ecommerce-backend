@@ -5,9 +5,15 @@ on:
   workflow_dispatch:
     inputs:
       branch:
-        description: "Branch to deploy"
+        description: "Select branch to deploy"
         required: true
-        default: "feature/manual-approval-deployment"
+        type: choice
+        default: feature/manual-approval-deployment
+        options:
+          - feature/manual-approval-deployment
+          - develop
+          - main
+          
 
 jobs:
   # JOB 1: BUILD AND TEST
@@ -41,7 +47,7 @@ jobs:
       - name: Wait for approval
         uses: trstringer/manual-approval@v1
         with:
-          secret: ${{ secrets.GITHUB_TOKEN }}
+          secret: ${{ secrets.github.token }}
           approvers: ${{ secrets.APPROVERS }}
           minimum-approvals: 1
           issue-title: "EC2 Deployment Approval Required"
