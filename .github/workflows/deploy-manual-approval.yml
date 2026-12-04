@@ -1,4 +1,5 @@
 
+
 name: deploy backend
 
 on:
@@ -13,9 +14,13 @@ on:
           - feature/manual-approval-deployment
           - develop
           - main
-          
+
+permissions:
+  contents: read
+  issues: write
 
 jobs:
+
   # JOB 1: BUILD AND TEST
   build-and-test:
     name: Build and Test Backend
@@ -31,13 +36,20 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build application
+        run: npm run build
+
 
   # JOB 2: MANUAL APPROVAL
   approval:
     name: Manual Approval
     runs-on: ubuntu-latest
     needs: build-and-test
+    timeout-minutes: 360
 
     permissions:
       issues: write
@@ -47,11 +59,16 @@ jobs:
       - name: Wait for approval
         uses: trstringer/manual-approval@v1
         with:
-          secret: ${{ secrets.github.token }}
+          secret: ${{ github.token }}
           approvers: ${{ secrets.APPROVERS }}
           minimum-approvals: 1
           issue-title: "EC2 Deployment Approval Required"
           issue-body: "Approve this deployment to continue."
+          exclude-workflow-initiator-as-approver: false
+          fail-on-denial: true
+          polling-interval-seconds: 10
+          close-issue-means-denial: false
+
 
   # JOB 3: DEPLOY TO EC2
   deploy:
@@ -59,14 +76,20 @@ jobs:
     runs-on: ubuntu-latest
     needs: approval
 
+    env:
+      DEPLOY_BRANCH: ${{ inputs.branch }}
+
     steps:
       - name: Deploy to EC2
         uses: appleboy/ssh-action@v1.2.0
+        env:
+          DEPLOY_BRANCH: ${{ env.DEPLOY_BRANCH }}
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           port: 22
+          envs: DEPLOY_BRANCH
 
           script: |
             set -e
@@ -76,6 +99,8 @@ jobs:
             echo "================================="
 
             cd ~/my_project/Ecommerce-backend
+
+            echo "Selected branch: $DEPLOY_BRANCH"
 
             echo "Pulling latest code..."
 
@@ -91,13 +116,9 @@ jobs:
 
             rm -rf node_modules/
 
-            echo "Listing project files..."
-
-            ls -la
-
             echo "Installing dependencies..."
 
-            npm i
+            npm install
 
             echo "Building the project..."
 
