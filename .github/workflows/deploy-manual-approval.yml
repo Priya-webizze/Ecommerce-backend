@@ -7,7 +7,7 @@ on:
       branch:
         description: "Branch to deploy"
         required: true
-        default: "develop"
+        default: "feature/manual-approval-deployment"
 
 jobs:
   # JOB 1: BUILD AND TEST
